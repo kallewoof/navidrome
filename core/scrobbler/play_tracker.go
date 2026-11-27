@@ -414,11 +414,8 @@ func (p *playTracker) ReportPlayback(ctx context.Context, params ReportPlaybackP
 			filtered = p.isFilteredOut(ctx, &stoppedInfo.MediaFile)
 		}
 		p.enqueuePlaybackReport(ctx, stoppedInfo, filtered)
-		// Counted even with ignoreScrobble: a client that submits plays itself still reports how the listen ended.
-		if err := p.countOutcome(ctx, &stoppedInfo.MediaFile, params.PositionMs, now); err != nil {
-			return err
-		}
-		if err := p.recordListen(ctx, &stoppedInfo.MediaFile, client, params.PositionMs, now); err != nil {
+		// Judged even with ignoreScrobble: a client that submits plays itself still reports how the listen ended.
+		if err := p.judgeStop(ctx, &stoppedInfo.MediaFile, client, params.PositionMs, now); err != nil {
 			return err
 		}
 	}
@@ -466,6 +463,14 @@ func (p *playTracker) countOutcome(ctx context.Context, mf *model.MediaFile, pos
 		return err
 	}
 	return nil
+}
+
+// judgeStop counts how the logged user's listen to mf ended and keeps it in the listen log.
+func (p *playTracker) judgeStop(ctx context.Context, mf *model.MediaFile, player string, positionMs int64, now time.Time) error {
+	if err := p.countOutcome(ctx, mf, positionMs, now); err != nil {
+		return err
+	}
+	return p.recordListen(ctx, mf, player, positionMs, now)
 }
 
 // recordListen keeps the logged user's listen to mf in the listen log, judged like the outcome counts.
