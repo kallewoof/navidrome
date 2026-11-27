@@ -23,15 +23,15 @@ func init() {
 	rootCmd.AddCommand(apiKeyRoot)
 
 	apiKeyCreateCommand.Flags().StringVarP(&apiKeyUser, "user", "u", "", "username or id the key acts as")
-	apiKeyCreateCommand.Flags().StringVarP(&apiKeyName, "name", "n", "", "a name for the key, such as the app it is for")
-	apiKeyCreateCommand.Flags().StringVarP(&apiKeyScope, "scope", "s", model.APIKeyScopeContext,
+	apiKeyCreateCommand.Flags().StringVar(&apiKeyName, "name", "", "a name for the key, such as the app it is for")
+	apiKeyCreateCommand.Flags().StringVar(&apiKeyScope, "scope", model.APIKeyScopeContext,
 		"what the key may do (supported: "+model.APIKeyScopeContext+", which only reports context)")
 	_ = apiKeyCreateCommand.MarkFlagRequired("user")
 	_ = apiKeyCreateCommand.MarkFlagRequired("name")
 	apiKeyRoot.AddCommand(apiKeyCreateCommand)
 
 	apiKeyRevokeCommand.Flags().StringVarP(&apiKeyUser, "user", "u", "", "username or id")
-	apiKeyRevokeCommand.Flags().StringVarP(&apiKeyName, "name", "n", "", "the key's name")
+	apiKeyRevokeCommand.Flags().StringVar(&apiKeyName, "name", "", "the key's name")
 	_ = apiKeyRevokeCommand.MarkFlagRequired("user")
 	_ = apiKeyRevokeCommand.MarkFlagRequired("name")
 	apiKeyRoot.AddCommand(apiKeyRevokeCommand)

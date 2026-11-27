@@ -55,3 +55,15 @@ var _ = Describe("API key commands", func() {
 		Expect(out.String()).To(ContainSubstring("gym app"))
 	})
 })
+
+var _ = Describe("API key command flags", func() {
+	// RD: a flag's shorthand clashes with one of the root command's, which cobra reports only by panicking when
+	// the command runs, so issuing a key crashes on the server.
+	It("parse together with the root command's flags", func() {
+		for _, sub := range []string{"create", "revoke", "list"} {
+			c, _, err := rootCmd.Find([]string{"apikey", sub})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(func() { _ = c.ParseFlags([]string{"--user", "listener", "--name", "gym app"}) }).ToNot(Panic())
+		}
+	})
+})
