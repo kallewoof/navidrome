@@ -90,6 +90,14 @@ func (s *SQLStore) ScrobbleBuffer(ctx context.Context) model.ScrobbleBufferRepos
 	return NewScrobbleBufferRepository(ctx, s.getDBXBuilder())
 }
 
+func (s *SQLStore) APIKey(ctx context.Context) model.APIKeyRepository {
+	return NewAPIKeyRepository(ctx, s.getDBXBuilder())
+}
+
+func (s *SQLStore) ContextEvent(ctx context.Context) model.ContextEventRepository {
+	return NewContextEventRepository(ctx, s.getDBXBuilder())
+}
+
 func (s *SQLStore) Listen(ctx context.Context) model.ListenRepository {
 	return NewListenRepository(ctx, s.getDBXBuilder())
 }

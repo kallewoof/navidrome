@@ -27,6 +27,8 @@ type MockDataStore struct {
 	MockedScrobbleBuffer model.ScrobbleBufferRepository
 	MockedScrobble       model.ScrobbleRepository
 	MockedListen         model.ListenRepository
+	MockedAPIKey         model.APIKeyRepository
+	MockedContextEvent   model.ContextEventRepository
 	MockedRadio          model.RadioRepository
 	MockedPlugin         model.PluginRepository
 	MockedArtwork        model.ArtworkRepository
@@ -259,6 +261,32 @@ func (db *MockDataStore) Scrobble(ctx context.Context) model.ScrobbleRepository 
 	}
 	db.MockedScrobble = &MockScrobbleRepo{ctx: ctx}
 	return db.MockedScrobble
+}
+
+func (db *MockDataStore) APIKey(ctx context.Context) model.APIKeyRepository {
+	db.repoMu.Lock()
+	defer db.repoMu.Unlock()
+	if db.MockedAPIKey != nil {
+		return db.MockedAPIKey
+	}
+	if db.RealDS != nil {
+		return db.RealDS.APIKey(ctx)
+	}
+	db.MockedAPIKey = &MockAPIKeyRepo{Keys: map[string]model.APIKey{}}
+	return db.MockedAPIKey
+}
+
+func (db *MockDataStore) ContextEvent(ctx context.Context) model.ContextEventRepository {
+	db.repoMu.Lock()
+	defer db.repoMu.Unlock()
+	if db.MockedContextEvent != nil {
+		return db.MockedContextEvent
+	}
+	if db.RealDS != nil {
+		return db.RealDS.ContextEvent(ctx)
+	}
+	db.MockedContextEvent = &MockContextEventRepo{}
+	return db.MockedContextEvent
 }
 
 func (db *MockDataStore) Listen(ctx context.Context) model.ListenRepository {

@@ -6,17 +6,21 @@ const (
 	ErrorClientTooOld       int32 = 20
 	ErrorServerTooOld       int32 = 30
 	ErrorAuthenticationFail int32 = 40
+	ErrorConflictingAuth    int32 = 43
+	ErrorInvalidAPIKey      int32 = 44
 	ErrorAuthorizationFail  int32 = 50
 	ErrorTrialExpired       int32 = 60
 	ErrorDataNotFound       int32 = 70
 )
 
-var errors = map[int32]string{
+var errors = map[int32]string{ //nolint:gosec // G101: protocol error messages ("Invalid API key"), not credentials
 	ErrorGeneric:            "A generic error",
 	ErrorMissingParameter:   "Required parameter is missing",
 	ErrorClientTooOld:       "Incompatible Subsonic REST protocol version. Client must upgrade",
 	ErrorServerTooOld:       "Incompatible Subsonic REST protocol version. Server must upgrade",
 	ErrorAuthenticationFail: "Wrong username or password",
+	ErrorConflictingAuth:    "Multiple conflicting authentication mechanisms provided",
+	ErrorInvalidAPIKey:      "Invalid API key",
 	ErrorAuthorizationFail:  "User is not authorized for the given operation",
 	ErrorTrialExpired:       "The trial period for the Subsonic server is over. Please upgrade to Subsonic Premium. Visit subsonic.org for details",
 	ErrorDataNotFound:       "The requested data was not found",

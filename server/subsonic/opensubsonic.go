@@ -19,6 +19,8 @@ func (api *Router) GetOpenSubsonicExtensions(_ *http.Request) (*responses.Subson
 		{Name: "unimouseTagOverlay", Versions: []int32{1}},
 		{Name: "unimouseQueueState", Versions: []int32{1}},
 		{Name: "unimouseRecentlyHeard", Versions: []int32{1}},
+		{Name: "unimouseContext", Versions: []int32{1}},
+		{Name: "apiKeyAuthentication", Versions: []int32{1}},
 		{Name: "topSongsByArtistId", Versions: []int32{1}},
 	}
 	if api.sonic != nil && api.sonic.HasProvider() {

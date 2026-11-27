@@ -151,6 +151,8 @@ func (api *Router) routes() http.Handler {
 			h(r, "getTagOverlays", api.GetTagOverlays)
 			h(r, "getRecentlyHeard", api.GetRecentlyHeard)
 		})
+		// Without getPlayer: another app reporting what the user is doing is not a player.
+		h(r, "unimouseReportContext", api.ReportContext)
 		r.Group(func(r chi.Router) {
 			r.Use(getPlayer(api.players))
 			h(r, "getPlaylists", api.GetPlaylists)

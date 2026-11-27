@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 	"time"
 
@@ -65,14 +66,22 @@ func checkRequiredParameters(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var requiredParameters []string
 
+		p := req.Params(r)
 		username, _ := fromInternalOrProxyAuth(r)
-		if username != "" {
+		_, keyErr := p.String("apiKey")
+		usesKey := keyErr == nil
+		if usesKey {
+			if _, err := p.String("u"); err == nil {
+				sendError(w, r, newError(responses.ErrorConflictingAuth))
+				return
+			}
+		}
+		if username != "" || usesKey {
 			requiredParameters = []string{"v", "c"}
 		} else {
 			requiredParameters = []string{"u", "v", "c"}
 		}
 
-		p := req.Params(r)
 		for _, param := range requiredParameters {
 			if _, err := p.String(param); err != nil {
 				log.Warn(r, err)
@@ -107,7 +116,17 @@ func authenticate(ds model.DataStore) func(next http.Handler) http.Handler {
 			var err error
 
 			username, isInternalAuth := fromInternalOrProxyAuth(r)
-			if username != "" {
+			if key, keyErr := req.Params(r).String("apiKey"); keyErr == nil && username == "" {
+				usr, err = authenticateAPIKey(ctx, ds, limiter, r, key)
+				if err != nil {
+					if errors.Is(err, context.Canceled) {
+						return
+					}
+					sendError(w, r, err)
+					return
+				}
+				ctx = request.WithUsername(ctx, usr.UserName)
+			} else if username != "" {
 				authType := If(isInternalAuth, "internal", "reverse-proxy")
 				usr, err = ds.User(ctx).FindByUsername(username)
 				if errors.Is(err, context.Canceled) {
@@ -165,6 +184,50 @@ func authenticate(ds model.DataStore) func(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// authenticateAPIKey returns the user an API key belongs to, if the key may call this endpoint. An unknown
+// key counts as a failed login for the rate limit, like a wrong password.
+func authenticateAPIKey(ctx context.Context, ds model.DataStore, limiter *authLimiter, r *http.Request, key string) (*model.User, error) {
+	slot, allowed := limiter.acquire(ctx, server.ClientIP(r)+"\x00apiKey")
+	if !allowed {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		log.Warn(ctx, "API: Too many failed API key attempts", "remoteAddr", r.RemoteAddr)
+		return nil, newError(responses.ErrorInvalidAPIKey)
+	}
+	k, err := ds.APIKey(ctx).FindByKey(key)
+	slot.release(errors.Is(err, model.ErrNotFound))
+	if err != nil {
+		if errors.Is(err, model.ErrNotFound) {
+			log.Warn(ctx, "API: Invalid API key", "remoteAddr", r.RemoteAddr)
+			return nil, newError(responses.ErrorInvalidAPIKey)
+		}
+		log.Error(ctx, "API: Error looking up API key", "remoteAddr", r.RemoteAddr, err)
+		return nil, newError(responses.ErrorGeneric)
+	}
+	if !apiKeyAllows(k.Scope, r) {
+		log.Warn(ctx, "API: API key used outside its scope", "key", k.Name, "scope", k.Scope, "path", r.URL.Path)
+		return nil, newError(responses.ErrorAuthorizationFail)
+	}
+	usr, err := ds.User(ctx).Get(k.UserID)
+	if err != nil {
+		log.Error(ctx, "API: API key's user not found", "key", k.Name, err)
+		return nil, newError(responses.ErrorInvalidAPIKey)
+	}
+	return usr, nil
+}
+
+// apiKeyAllows says whether a key of scope may call the request's endpoint. Every key is scoped: there is no
+// key that stands in for the password everywhere.
+func apiKeyAllows(scope string, r *http.Request) bool {
+	endpoint := strings.TrimSuffix(path.Base(r.URL.Path), ".view")
+	switch scope {
+	case model.APIKeyScopeContext:
+		return endpoint == "unimouseReportContext"
+	}
+	return false
 }
 
 func adminOnly(next http.Handler) http.Handler {

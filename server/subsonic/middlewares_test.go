@@ -31,6 +31,11 @@ func newGetRequest(queryParams ...string) *http.Request {
 	return r.WithContext(log.NewContext(ctx))
 }
 
+func newGetRequestTo(path string, queryParams ...string) *http.Request {
+	r := httptest.NewRequest("GET", path+"?"+strings.Join(queryParams, "&"), nil)
+	return r.WithContext(log.NewContext(r.Context()))
+}
+
 func newPostRequest(queryParam string, formFields ...string) *http.Request {
 	r, err := http.NewRequest("POST", "/ping?"+queryParam, strings.NewReader(strings.Join(formFields, "&")))
 	if err != nil {
@@ -117,6 +122,21 @@ var _ = Describe("Middlewares", func() {
 			Expect(next.called).To(BeTrue())
 		})
 
+		// RD: an API key request is refused for lacking u, so no app can use a key; or one that also names u is let
+		// through, so which credentials authenticate it is ambiguous.
+		It("takes an API key instead of a user, never both", func() {
+			cp := checkRequiredParameters(next)
+			cp.ServeHTTP(w, newGetRequest("apiKey=k", "v=1.16.1", "c=app"))
+			Expect(next.called).To(BeTrue())
+
+			next = &mockHandler{}
+			w = httptest.NewRecorder()
+			cp = checkRequiredParameters(next)
+			cp.ServeHTTP(w, newGetRequest("apiKey=k", "u=admin", "v=1.16.1", "c=app"))
+			Expect(w.Body.String()).To(ContainSubstring(`code="43"`))
+			Expect(next.called).To(BeFalse())
+		})
+
 		It("fails when user is missing", func() {
 			r := newGetRequest("v=1.15", "c=test")
 			cp := checkRequiredParameters(next)
@@ -180,6 +200,50 @@ var _ = Describe("Middlewares", func() {
 				cp.ServeHTTP(w, r)
 
 				Expect(w.Body.String()).To(ContainSubstring(`code="40"`))
+				Expect(next.called).To(BeFalse())
+			})
+		})
+
+		When("using an API key", func() {
+			var key string
+			BeforeEach(func() {
+				admin, err := ds.User(context.TODO()).FindByUsername("admin")
+				Expect(err).ToNot(HaveOccurred())
+				key, err = ds.APIKey(context.TODO()).Create(admin.ID, "gym app", model.APIKeyScopeContext)
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			// RD: a valid key is refused, or authenticates as no one, so the app's reports are rejected or land on no
+			// user's timeline.
+			It("authenticates as the key's user on the endpoint its scope allows", func() {
+				r := newGetRequestTo("/rest/unimouseReportContext.view", "apiKey="+key)
+				cp := authenticate(ds)(next)
+				cp.ServeHTTP(w, r)
+
+				Expect(next.called).To(BeTrue())
+				user, _ := request.UserFrom(next.req.Context())
+				Expect(user.UserName).To(Equal("admin"))
+			})
+
+			// RD: an unknown or revoked key is answered like a wrong password (40), so the app retries forever instead
+			// of dropping it on the API key error.
+			It("fails an unknown key with the invalid API key error", func() {
+				r := newGetRequestTo("/rest/unimouseReportContext", "apiKey=unknown")
+				cp := authenticate(ds)(next)
+				cp.ServeHTTP(w, r)
+
+				Expect(w.Body.String()).To(ContainSubstring(`code="44"`))
+				Expect(next.called).To(BeFalse())
+			})
+
+			// RD: the scope is not checked, so a key handed to another app for reporting context reads, streams or
+			// changes the whole library as the user.
+			It("refuses the key on an endpoint outside its scope", func() {
+				r := newGetRequestTo("/rest/getStarred2", "apiKey="+key)
+				cp := authenticate(ds)(next)
+				cp.ServeHTTP(w, r)
+
+				Expect(w.Body.String()).To(ContainSubstring(`code="50"`))
 				Expect(next.called).To(BeFalse())
 			})
 		})
