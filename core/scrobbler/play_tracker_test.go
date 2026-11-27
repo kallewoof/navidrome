@@ -824,6 +824,76 @@ var _ = Describe("PlayTracker", func() {
 				Expect(ok).To(BeFalse())
 			})
 
+			Describe("the listen log", func() {
+				listens := func() []model.Listen { return ds.Listen(ctx).(*tests.MockListenRepo).Added }
+				stopWith := func(positionMs int64) {
+					Expect(tracker.ReportPlayback(ctx, ReportPlaybackParams{
+						MediaId: "123", PositionMs: 0, State: "starting", PlaybackRate: 1.0, ClientId: defaultClientId,
+						ClientName: "Client A",
+					})).To(Succeed())
+					Expect(tracker.ReportPlayback(ctx, ReportPlaybackParams{
+						MediaId: "123", PositionMs: positionMs, State: "stopped", PlaybackRate: 1.0,
+						ClientId: defaultClientId, ClientName: "Client A", IgnoreScrobble: true,
+					})).To(Succeed())
+				}
+
+				// RD: only skips and completions are logged (as the counts are), so the listens heard halfway, which
+				// say the user neither loved nor rejected a song, are missing from its history.
+				It("logs every stopped listen with how it ended", func() {
+					before := time.Now()
+					stopWith(30_000)
+					stopWith(120_000)
+					stopWith(170_000)
+
+					Expect(listens()).To(HaveLen(3))
+					var outcomes []model.ListenOutcome
+					for _, l := range listens() {
+						outcomes = append(outcomes, *l.Outcome)
+					}
+					Expect(outcomes).To(Equal([]model.ListenOutcome{
+						model.ListenSkipped, model.ListenPartial, model.ListenCompleted}))
+					l := listens()[1]
+					Expect(l.MediaFileID).To(Equal("123"))
+					Expect(l.Player).To(Equal("Client A"))
+					Expect(l.HeardMs).To(Equal(int64(120_000)))
+					Expect(l.EndedAt).To(BeTemporally(">=", before))
+				})
+
+				// RD: a song of unknown length is logged as skipped or completed (from a zero threshold), so its
+				// listens are misjudged instead of marked unknown.
+				It("logs a listen to a song without a duration with no outcome", func() {
+					track.Duration = 0
+					stopWith(30_000)
+
+					Expect(listens()).To(HaveLen(1))
+					Expect(listens()[0].Outcome).To(BeNil())
+				})
+
+				// RD: a failed write is logged and swallowed, so the client is told its report succeeded while the
+				// listen is missing from the history.
+				It("fails the stopped report when the listen cannot be logged", func() {
+					ds.Listen(ctx).(*tests.MockListenRepo).Err = true
+					Expect(tracker.ReportPlayback(ctx, ReportPlaybackParams{
+						MediaId: "123", PositionMs: 10_000, State: "stopped", PlaybackRate: 1.0,
+						ClientId: defaultClientId, IgnoreScrobble: true,
+					})).ToNot(Succeed())
+				})
+
+				// RD: a late stop for the previous song is logged although the server ignores it, so one listen is
+				// recorded twice.
+				It("logs nothing for a late stop of another song", func() {
+					Expect(tracker.ReportPlayback(ctx, ReportPlaybackParams{
+						MediaId: "123", PositionMs: 0, State: "starting", PlaybackRate: 1.0, ClientId: defaultClientId,
+					})).To(Succeed())
+					Expect(tracker.ReportPlayback(ctx, ReportPlaybackParams{
+						MediaId: "other", PositionMs: 10_000, State: "stopped", PlaybackRate: 1.0,
+						ClientId: defaultClientId, IgnoreScrobble: true,
+					})).To(Succeed())
+
+					Expect(listens()).To(BeEmpty())
+				})
+			})
+
 			// RD: outcomes are counted only on the scrobbling path, so a client that submits plays itself (ignoreScrobble) never has its skips counted.
 			It("counts the outcome when the client submits plays itself", func() {
 				stopAt(10_000, true)

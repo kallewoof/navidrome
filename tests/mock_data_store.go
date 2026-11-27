@@ -26,6 +26,7 @@ type MockDataStore struct {
 	MockedUserProps      model.UserPropsRepository
 	MockedScrobbleBuffer model.ScrobbleBufferRepository
 	MockedScrobble       model.ScrobbleRepository
+	MockedListen         model.ListenRepository
 	MockedRadio          model.RadioRepository
 	MockedPlugin         model.PluginRepository
 	MockedArtwork        model.ArtworkRepository
@@ -258,6 +259,19 @@ func (db *MockDataStore) Scrobble(ctx context.Context) model.ScrobbleRepository 
 	}
 	db.MockedScrobble = &MockScrobbleRepo{ctx: ctx}
 	return db.MockedScrobble
+}
+
+func (db *MockDataStore) Listen(ctx context.Context) model.ListenRepository {
+	db.repoMu.Lock()
+	defer db.repoMu.Unlock()
+	if db.MockedListen != nil {
+		return db.MockedListen
+	}
+	if db.RealDS != nil {
+		return db.RealDS.Listen(ctx)
+	}
+	db.MockedListen = &MockListenRepo{}
+	return db.MockedListen
 }
 
 func (db *MockDataStore) Radio(ctx context.Context) model.RadioRepository {

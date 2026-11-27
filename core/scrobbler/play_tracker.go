@@ -418,6 +418,9 @@ func (p *playTracker) ReportPlayback(ctx context.Context, params ReportPlaybackP
 		if err := p.countOutcome(ctx, &stoppedInfo.MediaFile, params.PositionMs, now); err != nil {
 			return err
 		}
+		if err := p.recordListen(ctx, &stoppedInfo.MediaFile, client, params.PositionMs, now); err != nil {
+			return err
+		}
 	}
 
 	if conf.Server.EnableNowPlaying {
@@ -460,6 +463,27 @@ func (p *playTracker) countOutcome(ctx context.Context, mf *model.MediaFile, pos
 	if err := p.ds.MediaFile(ctx).IncPlaybackOutcome(mf.ID, outcome, now); err != nil {
 		user, _ := request.UserFrom(ctx)
 		log.Error(ctx, "Error counting playback outcome", "id", mf.ID, "user", user.UserName, err)
+		return err
+	}
+	return nil
+}
+
+// recordListen keeps the logged user's listen to mf in the listen log, judged like the outcome counts.
+func (p *playTracker) recordListen(ctx context.Context, mf *model.MediaFile, player string, positionMs int64, now time.Time) error {
+	l := &model.Listen{MediaFileID: mf.ID, Player: player, EndedAt: now, HeardMs: positionMs}
+	if mf.Duration > 0 {
+		o := model.ListenPartial
+		switch outcome, _ := playbackOutcome(mf.Duration, positionMs); outcome {
+		case model.PlaybackSkipped:
+			o = model.ListenSkipped
+		case model.PlaybackCompleted:
+			o = model.ListenCompleted
+		}
+		l.Outcome = &o
+	}
+	if err := p.ds.Listen(ctx).Add(l); err != nil {
+		user, _ := request.UserFrom(ctx)
+		log.Error(ctx, "Error recording listen", "id", mf.ID, "user", user.UserName, err)
 		return err
 	}
 	return nil
