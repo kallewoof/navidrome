@@ -356,6 +356,54 @@ var _ = Describe("PlayQueueRepository", func() {
 		})
 	})
 
+	Describe("RetrieveWithMediaFiles, songs gone from the library", func() {
+		var mfRepo model.MediaFileRepository
+		gone := songRadioactivity
+		gone.ID = "gone-track"
+		gone.Path = "/gone-path"
+
+		BeforeEach(func() {
+			mfRepo = NewMediaFileRepository(ctx, GetDBXBuilder())
+			Expect(mfRepo.Put(&gone)).To(Succeed())
+			DeferCleanup(func() { _ = mfRepo.Delete(gone.ID) })
+		})
+
+		retrieveAfterRemoving := func(pq *model.PlayQueue) *model.PlayQueue {
+			Expect(repo.Store(pq)).To(Succeed())
+			Expect(mfRepo.Delete(gone.ID)).To(Succeed())
+			actual, err := repo.RetrieveWithMediaFiles("userid")
+			Expect(err).ToNot(HaveOccurred())
+			return actual
+		}
+
+		// RD: the saved index is kept while songs before it are dropped, so the queue resumes on the next song
+		// at the old song's position, or past the end of the list, where the client refuses it.
+		It("keeps the current song and its position when a song before it is gone", func() {
+			actual := retrieveAfterRemoving(aPlayQueue("userid", 1, 61_000, gone, songAntenna, songComeTogether))
+
+			Expect(actual.Items).To(HaveLen(2))
+			Expect(actual.Items[actual.Current].ID).To(Equal(songAntenna.ID))
+			Expect(actual.Position).To(Equal(int64(61_000)))
+		})
+
+		// RD: when the current song itself is gone, the next one starts at the gone song's position, partway in.
+		It("goes on at the next song from its start when the current song is gone", func() {
+			actual := retrieveAfterRemoving(aPlayQueue("userid", 1, 61_000, songAntenna, gone, songComeTogether))
+
+			Expect(actual.Items[actual.Current].ID).To(Equal(songComeTogether.ID))
+			Expect(actual.Position).To(BeZero())
+		})
+
+		// RD: a gone last song leaves an index past the end of the shorter list.
+		It("stays within the list when the gone song was the last", func() {
+			actual := retrieveAfterRemoving(aPlayQueue("userid", 1, 61_000, songAntenna, gone))
+
+			Expect(actual.Items).To(HaveLen(1))
+			Expect(actual.Current).To(BeZero())
+			Expect(actual.Position).To(BeZero())
+		})
+	})
+
 	Describe("Clear", func() {
 		It("clears an existing playqueue", func() {
 			By("Storing a playqueue")

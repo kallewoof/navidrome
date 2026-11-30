@@ -82,8 +82,39 @@ func (r *playQueueRepository) RetrieveWithMediaFiles(userId string) (*model.Play
 	var res playQueue
 	err := r.queryOne(sel, &res)
 	q := r.toModel(&res)
-	q.Items = r.loadTracks(q.Items)
+	saved := q.Items
+	q.Items = r.loadTracks(saved)
+	q.Current, q.Position = followCurrent(saved, q.Items, q.Current, q.Position)
 	return &q, err
+}
+
+// followCurrent keeps the current entry pointing at the same song once the songs gone from the library are
+// dropped from the queue. If the current song itself is gone, the queue goes on at the next song that is
+// left (or the last one), from its start.
+func followCurrent(saved, kept model.MediaFiles, current int, position int64) (int, int64) {
+	if len(kept) == 0 {
+		return 0, 0
+	}
+	present := make(map[string]bool, len(kept))
+	for _, t := range kept {
+		present[t.ID] = true
+	}
+	before := 0
+	for i, t := range saved {
+		if i == current {
+			if !present[t.ID] {
+				position = 0
+			}
+			break
+		}
+		if present[t.ID] {
+			before++
+		}
+	}
+	if before >= len(kept) {
+		return len(kept) - 1, 0
+	}
+	return before, position
 }
 
 func (r *playQueueRepository) Retrieve(userId string) (*model.PlayQueue, error) {
