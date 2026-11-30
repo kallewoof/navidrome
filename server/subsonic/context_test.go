@@ -125,6 +125,32 @@ var _ = Describe("Like here", func() {
 		Expect(mf.Starred).To(BeTrue())
 	})
 
+	// RD: liking here restars a song that is a favourite already, so its star is dated now and an old favourite
+	// sorts as just added; the user likes here mostly while playing only favourites.
+	It("leaves the star date of a song starred already", func() {
+		on("workout", true, now.Add(-time.Minute))
+		starredAt := now.Add(-365 * 24 * time.Hour)
+		ds.MediaFile(ctx).(*tests.MockMediaFileRepo).SetData(model.MediaFiles{
+			{ID: "s1", Title: "Song 1", Annotations: model.Annotations{Starred: true, StarredAt: &starredAt}}})
+
+		_, err := call(router.LikeHere, "id=s1")
+
+		Expect(err).ToNot(HaveOccurred())
+		mf, _ := ds.MediaFile(ctx).Get("s1")
+		Expect(mf.StarredAt).To(HaveValue(BeTemporally("==", starredAt)))
+	})
+
+	// RD: a like for an id that is no song is kept, so the likes name songs that do not exist.
+	It("refuses a song that does not exist", func() {
+		on("workout", true, now.Add(-time.Minute))
+
+		_, err := call(router.LikeHere, "id=nope")
+
+		Expect(err).To(HaveOccurred())
+		liked, _ := ds.ContextLike(ctx).For("nope")
+		Expect(liked).To(BeEmpty())
+	})
+
 	// RD: taking a like here back also unstars the song, so undoing "here" undoes the plain like too.
 	It("takes the like here back and keeps the star", func() {
 		on("workout", true, now.Add(-time.Minute))

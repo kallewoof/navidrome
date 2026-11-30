@@ -229,9 +229,11 @@ func (m *MockMediaFileRepo) SetStar(starred bool, itemIDs ...string) error {
 	if m.Err {
 		return errors.New("error")
 	}
+	now := time.Now()
 	for _, id := range itemIDs {
 		if d, ok := m.Data[id]; ok {
 			d.Starred = starred
+			d.StarredAt = &now
 		}
 	}
 	return nil

@@ -69,8 +69,9 @@ func (api *Router) GetContextNow(r *http.Request) (*responses.Subsonic, error) {
 	return api.contextNow(r, req.Params(r).StringOr("id", ""))
 }
 
-// LikeHere likes the song `id` in every context that is on now, and stars it; with `liked=false` it takes the
-// likes in those contexts back and leaves the star (extension unimouseContextLikes).
+// LikeHere likes the song `id` in every context that is on now, and stars it unless it is starred already, which
+// would date an old favourite now; with `liked=false` it takes the likes in those contexts back and leaves the
+// star (extension unimouseContextLikes).
 func (api *Router) LikeHere(r *http.Request) (*responses.Subsonic, error) {
 	p := req.Params(r)
 	id, err := p.String("id")
@@ -82,6 +83,10 @@ func (api *Router) LikeHere(r *http.Request) (*responses.Subsonic, error) {
 		return nil, newError(responses.ErrorGeneric, "liked must be true or false")
 	}
 	ctx := r.Context()
+	mf, err := api.ds.MediaFile(ctx).Get(id)
+	if err != nil {
+		return nil, songError(err)
+	}
 	active, err := api.ds.ContextEvent(ctx).ActiveAt(time.Now())
 	if err != nil {
 		return nil, err
@@ -100,7 +105,7 @@ func (api *Router) LikeHere(r *http.Request) (*responses.Subsonic, error) {
 	if err != nil {
 		return nil, err
 	}
-	if liked == "true" {
+	if liked == "true" && !mf.Starred {
 		if err := api.setStar(ctx, true, id); err != nil {
 			return nil, err
 		}
