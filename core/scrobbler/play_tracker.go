@@ -452,12 +452,12 @@ func (p *playTracker) mediaFileOr(ctx context.Context, mf *model.MediaFile, id s
 }
 
 // countOutcome counts how the logged user's listen to mf ended, if it was a skip or a completion.
-func (p *playTracker) countOutcome(ctx context.Context, mf *model.MediaFile, positionMs int64, now time.Time) error {
+func countOutcome(ctx context.Context, ds model.DataStore, mf *model.MediaFile, positionMs int64, now time.Time) error {
 	outcome, ok := playbackOutcome(mf.Duration, positionMs)
 	if !ok {
 		return nil
 	}
-	if err := p.ds.MediaFile(ctx).IncPlaybackOutcome(mf.ID, outcome, now); err != nil {
+	if err := ds.MediaFile(ctx).IncPlaybackOutcome(mf.ID, outcome, now); err != nil {
 		user, _ := request.UserFrom(ctx)
 		log.Error(ctx, "Error counting playback outcome", "id", mf.ID, "user", user.UserName, err)
 		return err
@@ -465,16 +465,19 @@ func (p *playTracker) countOutcome(ctx context.Context, mf *model.MediaFile, pos
 	return nil
 }
 
-// judgeStop counts how the logged user's listen to mf ended and keeps it in the listen log.
+// judgeStop counts how the logged user's listen to mf ended and keeps it in the listen log, both or neither:
+// a client retries a failed stop, and a count kept from the failed attempt would be counted twice.
 func (p *playTracker) judgeStop(ctx context.Context, mf *model.MediaFile, player string, positionMs int64, now time.Time) error {
-	if err := p.countOutcome(ctx, mf, positionMs, now); err != nil {
-		return err
-	}
-	return p.recordListen(ctx, mf, player, positionMs, now)
+	return p.ds.WithTx(func(tx model.DataStore) error {
+		if err := countOutcome(ctx, tx, mf, positionMs, now); err != nil {
+			return err
+		}
+		return recordListen(ctx, tx, mf, player, positionMs, now)
+	})
 }
 
 // recordListen keeps the logged user's listen to mf in the listen log, judged like the outcome counts.
-func (p *playTracker) recordListen(ctx context.Context, mf *model.MediaFile, player string, positionMs int64, now time.Time) error {
+func recordListen(ctx context.Context, ds model.DataStore, mf *model.MediaFile, player string, positionMs int64, now time.Time) error {
 	l := &model.Listen{MediaFileID: mf.ID, Player: player, EndedAt: now, HeardMs: positionMs}
 	if mf.Duration > 0 {
 		o := model.ListenPartial
@@ -486,7 +489,7 @@ func (p *playTracker) recordListen(ctx context.Context, mf *model.MediaFile, pla
 		}
 		l.Outcome = &o
 	}
-	if err := p.ds.Listen(ctx).Add(l); err != nil {
+	if err := ds.Listen(ctx).Add(l); err != nil {
 		user, _ := request.UserFrom(ctx)
 		log.Error(ctx, "Error recording listen", "id", mf.ID, "user", user.UserName, err)
 		return err
