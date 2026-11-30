@@ -107,3 +107,62 @@ var _ = Describe("ContextEventRepository", func() {
 		Expect(events[0].At.Equal(at)).To(BeTrue())
 	})
 })
+
+var _ = Describe("ContextEventRepository.ActiveAt", func() {
+	var adminCtx, regularCtx context.Context
+	at := time.Date(2026, 11, 30, 21, 0, 0, 0, time.UTC)
+
+	BeforeEach(func() {
+		adminCtx = request.WithUser(log.NewContext(GinkgoT().Context()), adminUser)
+		regularCtx = request.WithUser(log.NewContext(GinkgoT().Context()), regularUser)
+		DeferCleanup(func() { _, _ = GetDBXBuilder().Delete("context_event", dbx.NewExp("1=1")).Execute() })
+	})
+
+	add := func(ctx context.Context, name string, active bool, t time.Time) {
+		Expect(NewContextEventRepository(ctx, GetDBXBuilder()).Add(&model.ContextEvent{
+			Context: name, Active: active, At: t})).To(Succeed())
+	}
+
+	// RD: a context counts as on from any event that ever turned it on, or by the order reports arrived, so a
+	// workout closed by a backdated end, another user's workout, or one reported for later reads as on now.
+	It("goes by each context's latest event at or before the time, for this user only", func() {
+		add(adminCtx, "workout", true, at.Add(-time.Hour))
+		add(adminCtx, "home", true, at.Add(-3*time.Hour))
+		add(adminCtx, "home", false, at.Add(-2*time.Hour))
+		add(adminCtx, "home", true, at.Add(-90*time.Minute))
+		add(regularCtx, "travel", true, at.Add(-time.Hour))
+		add(adminCtx, "late", true, at.Add(time.Hour))
+		// A backdated end, reported after the start it closes.
+		add(adminCtx, "gym", false, at.Add(-10*time.Minute))
+		add(adminCtx, "gym", true, at.Add(-40*time.Minute))
+
+		active, err := NewContextEventRepository(adminCtx, GetDBXBuilder()).ActiveAt(at)
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(active).To(Equal([]string{"home", "workout"}))
+	})
+})
+
+var _ = Describe("ContextLikeRepository", func() {
+	var adminCtx, regularCtx context.Context
+
+	BeforeEach(func() {
+		adminCtx = request.WithUser(log.NewContext(GinkgoT().Context()), adminUser)
+		regularCtx = request.WithUser(log.NewContext(GinkgoT().Context()), regularUser)
+		DeferCleanup(func() { _, _ = GetDBXBuilder().Delete("context_like", dbx.NewExp("1=1")).Execute() })
+	})
+
+	// RD: a like is kept for every user, or twice, or taking it back removes another context's like too.
+	It("keeps the user's likes per song and context, once, and takes one back alone", func() {
+		mine := NewContextLikeRepository(adminCtx, GetDBXBuilder())
+		Expect(mine.Set("s1", "workout", true)).To(Succeed())
+		Expect(mine.Set("s1", "workout", true)).To(Succeed())
+		Expect(mine.Set("s1", "home", true)).To(Succeed())
+		Expect(NewContextLikeRepository(regularCtx, GetDBXBuilder()).Set("s1", "travel", true)).To(Succeed())
+
+		Expect(mine.For("s1")).To(Equal([]string{"home", "workout"}))
+		Expect(mine.Set("s1", "home", false)).To(Succeed())
+		Expect(mine.For("s1")).To(Equal([]string{"workout"}))
+		Expect(mine.For("s2")).To(BeEmpty())
+	})
+})

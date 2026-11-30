@@ -150,6 +150,8 @@ func (api *Router) routes() http.Handler {
 			h(r, "resetTagOverlay", api.ResetTagOverlay)
 			h(r, "getTagOverlays", api.GetTagOverlays)
 			h(r, "getRecentlyHeard", api.GetRecentlyHeard)
+			h(r, "unimouseGetContext", api.GetContextNow)
+			h(r, "unimouseLikeHere", api.LikeHere)
 		})
 		// Without getPlayer: another app reporting what the user is doing is not a player.
 		h(r, "unimouseReportContext", api.ReportContext)

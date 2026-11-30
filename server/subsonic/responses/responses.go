@@ -69,6 +69,7 @@ type Subsonic struct {
 	TagOverlays *TagOverlays `xml:"tagOverlays,omitempty" json:"tagOverlays,omitempty"`
 
 	RecentlyHeard *RecentlyHeard `xml:"recentlyHeard,omitempty" json:"recentlyHeard,omitempty"`
+	ContextNow    *ContextNow    `xml:"contextNow,omitempty" json:"contextNow,omitempty"`
 }
 
 const (
@@ -718,6 +719,12 @@ type TagOverlay struct {
 	Album     *string    `xml:"album,attr,omitempty"     json:"album,omitempty"`
 	Changed   *time.Time `xml:"changed,attr,omitempty"   json:"changed,omitempty"`
 	ChangedBy string     `xml:"changedBy,attr,omitempty" json:"changedBy,omitempty"`
+}
+
+// ContextNow says which of the user's contexts are on now, and which contexts a song is liked in.
+type ContextNow struct {
+	Active []string `xml:"active" json:"active"`
+	Liked  []string `xml:"liked"  json:"liked"`
 }
 
 // RecentlyHeard lists the songs the user heard (played or skipped) since a time, newest first.

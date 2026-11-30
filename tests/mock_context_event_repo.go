@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"sort"
 	"time"
 
 	"github.com/navidrome/navidrome/model"
@@ -24,4 +25,24 @@ func (m *MockContextEventRepo) Since(t time.Time) (model.ContextEvents, error) {
 		}
 	}
 	return res, nil
+}
+
+func (m *MockContextEventRepo) ActiveAt(t time.Time) ([]string, error) {
+	latest := map[string]model.ContextEvent{}
+	for _, e := range m.Added {
+		if e.At.After(t) {
+			continue
+		}
+		if prev, ok := latest[e.Context]; !ok || !e.At.Before(prev.At) {
+			latest[e.Context] = e
+		}
+	}
+	out := []string{}
+	for c, e := range latest {
+		if e.Active {
+			out = append(out, c)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
 }

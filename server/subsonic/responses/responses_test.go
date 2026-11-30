@@ -872,6 +872,19 @@ var _ = Describe("Responses", func() {
 		})
 	})
 
+	// Read by Musly to offer "like here" while a context is on, and show whether the song already is.
+	Describe("ContextNow", func() {
+		BeforeEach(func() {
+			response.ContextNow = &ContextNow{Active: []string{"workout"}, Liked: []string{"home", "workout"}}
+		})
+		It("should match .XML", func() {
+			Expect(xml.MarshalIndent(response, "", "  ")).To(MatchSnapshot())
+		})
+		It("should match .JSON", func() {
+			Expect(json.MarshalIndent(response, "", "  ")).To(MatchSnapshot())
+		})
+	})
+
 	Describe("TagOverlays", func() {
 		BeforeEach(func() {
 			response.TagOverlays = &TagOverlays{Overlay: []TagOverlayFile{{

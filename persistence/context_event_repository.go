@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"context"
+	"sort"
 	"time"
 
 	. "github.com/Masterminds/squirrel"
@@ -48,4 +49,26 @@ func (r *contextEventRepository) Since(t time.Time) (model.ContextEvents, error)
 	var res model.ContextEvents
 	err := r.queryAll(sel, &res)
 	return res, err
+}
+
+func (r *contextEventRepository) ActiveAt(t time.Time) ([]string, error) {
+	var events model.ContextEvents
+	err := r.queryAll(Select("*").From(r.tableName).
+		Where(And{Eq{"user_id": loggedUser(r.ctx).ID}, LtOrEq{"at": t}}).
+		OrderBy("at", "rowid"), &events)
+	if err != nil {
+		return nil, err
+	}
+	latest := map[string]bool{}
+	for _, e := range events {
+		latest[e.Context] = e.Active
+	}
+	active := []string{}
+	for c, on := range latest {
+		if on {
+			active = append(active, c)
+		}
+	}
+	sort.Strings(active)
+	return active, nil
 }

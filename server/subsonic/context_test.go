@@ -3,8 +3,11 @@ package subsonic
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
+
+	"github.com/navidrome/navidrome/server/subsonic/responses"
 
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/model/request"
@@ -71,5 +74,82 @@ var _ = Describe("ReportContext", func() {
 		Expect(report("context=workout", "active=true", "time=yesterday")).ToNot(Succeed())
 		Expect(report("context=workout", "active=true", "detail="+strings.Repeat("x", 256))).ToNot(Succeed())
 		Expect(events.Added).To(BeEmpty())
+	})
+})
+
+var _ = Describe("Like here", func() {
+	var router *Router
+	var ds *tests.MockDataStore
+	var ctx context.Context
+	now := time.Now()
+
+	BeforeEach(func() {
+		ds = &tests.MockDataStore{}
+		router = New(ds, nil, nil, nil, nil, nil, nil, &fakeEventBroker{}, nil, nil, nil, nil, nil, nil, nil, nil)
+		ctx = request.WithUser(context.Background(), model.User{ID: "u1", UserName: "u1"})
+		ds.MediaFile(ctx).(*tests.MockMediaFileRepo).SetData(model.MediaFiles{{ID: "s1", Title: "Song 1"}})
+	})
+
+	on := func(name string, active bool, at time.Time) {
+		Expect(ds.ContextEvent(ctx).Add(&model.ContextEvent{Context: name, Active: active, At: at})).To(Succeed())
+	}
+	call := func(f func(*http.Request) (*responses.Subsonic, error), params ...string) (*responses.Subsonic, error) {
+		return f(newGetRequest(params...).WithContext(ctx))
+	}
+
+	// RD: a like here is taken while no context is on, so it is kept for no context (or for whichever ended last).
+	It("refuses a like here while no context is on", func() {
+		on("workout", true, now.Add(-2*time.Hour))
+		on("workout", false, now.Add(-time.Hour))
+
+		_, err := call(router.LikeHere, "id=s1")
+
+		Expect(err).To(MatchError(ContainSubstring("no context")))
+		liked, _ := ds.ContextLike(ctx).For("s1")
+		Expect(liked).To(BeEmpty())
+	})
+
+	// RD: a like here is kept for the context but the song is not starred, so the plain like the user also meant
+	// is missing everywhere else; or it is kept for every context ever seen, not those on now.
+	It("likes the song in the contexts on now, and stars it", func() {
+		on("home", true, now.Add(-3*time.Hour))
+		on("home", false, now.Add(-2*time.Hour))
+		on("workout", true, now.Add(-time.Minute))
+
+		resp, err := call(router.LikeHere, "id=s1")
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(resp.ContextNow.Active).To(Equal([]string{"workout"}))
+		Expect(resp.ContextNow.Liked).To(Equal([]string{"workout"}))
+		mf, _ := ds.MediaFile(ctx).Get("s1")
+		Expect(mf.Starred).To(BeTrue())
+	})
+
+	// RD: taking a like here back also unstars the song, so undoing "here" undoes the plain like too.
+	It("takes the like here back and keeps the star", func() {
+		on("workout", true, now.Add(-time.Minute))
+		_, err := call(router.LikeHere, "id=s1")
+		Expect(err).ToNot(HaveOccurred())
+
+		resp, err := call(router.LikeHere, "id=s1", "liked=false")
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(resp.ContextNow.Liked).To(BeEmpty())
+		mf, _ := ds.MediaFile(ctx).Get("s1")
+		Expect(mf.Starred).To(BeTrue())
+	})
+
+	// RD: the context check reads the song's likes from another song, or leaves out the active contexts, so the
+	// app cannot tell whether to offer the button or show it as on.
+	It("tells what is on now and where the song is liked", func() {
+		on("workout", true, now.Add(-time.Minute))
+		Expect(ds.ContextLike(ctx).Set("s1", "home", true)).To(Succeed())
+		Expect(ds.ContextLike(ctx).Set("s2", "workout", true)).To(Succeed())
+
+		resp, err := call(router.GetContextNow, "id=s1")
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(resp.ContextNow.Active).To(Equal([]string{"workout"}))
+		Expect(resp.ContextNow.Liked).To(Equal([]string{"home"}))
 	})
 })

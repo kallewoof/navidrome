@@ -94,6 +94,10 @@ func (s *SQLStore) APIKey(ctx context.Context) model.APIKeyRepository {
 	return NewAPIKeyRepository(ctx, s.getDBXBuilder())
 }
 
+func (s *SQLStore) ContextLike(ctx context.Context) model.ContextLikeRepository {
+	return NewContextLikeRepository(ctx, s.getDBXBuilder())
+}
+
 func (s *SQLStore) ContextEvent(ctx context.Context) model.ContextEventRepository {
 	return NewContextEventRepository(ctx, s.getDBXBuilder())
 }

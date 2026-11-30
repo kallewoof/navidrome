@@ -22,4 +22,15 @@ type ContextEventRepository interface {
 	Add(e *ContextEvent) error
 	// Since lists the logged user's events at or after t, in time order.
 	Since(t time.Time) (ContextEvents, error)
+	// ActiveAt lists the logged user's contexts that were on at t: those whose latest event at or before t
+	// turned them on.
+	ActiveAt(t time.Time) ([]string, error)
+}
+
+// ContextLikeRepository keeps the songs the logged user liked in a context.
+type ContextLikeRepository interface {
+	// Set likes the song in the context, or takes the like back.
+	Set(mediaFileID, context string, liked bool) error
+	// For lists the contexts the song is liked in.
+	For(mediaFileID string) ([]string, error)
 }

@@ -62,3 +62,65 @@ func (api *Router) ReportContext(r *http.Request) (*responses.Subsonic, error) {
 	}
 	return newResponse(), nil
 }
+
+// GetContextNow lists the user's contexts that are on now and, for the song `id` if given, the contexts it is
+// liked in (extension unimouseContextLikes).
+func (api *Router) GetContextNow(r *http.Request) (*responses.Subsonic, error) {
+	return api.contextNow(r, req.Params(r).StringOr("id", ""))
+}
+
+// LikeHere likes the song `id` in every context that is on now, and stars it; with `liked=false` it takes the
+// likes in those contexts back and leaves the star (extension unimouseContextLikes).
+func (api *Router) LikeHere(r *http.Request) (*responses.Subsonic, error) {
+	p := req.Params(r)
+	id, err := p.String("id")
+	if err != nil {
+		return nil, err
+	}
+	liked := p.StringOr("liked", "true")
+	if liked != "true" && liked != "false" {
+		return nil, newError(responses.ErrorGeneric, "liked must be true or false")
+	}
+	ctx := r.Context()
+	active, err := api.ds.ContextEvent(ctx).ActiveAt(time.Now())
+	if err != nil {
+		return nil, err
+	}
+	if len(active) == 0 {
+		return nil, newError(responses.ErrorDataNotFound, "no context is on now")
+	}
+	err = api.ds.WithTx(func(tx model.DataStore) error {
+		for _, c := range active {
+			if err := tx.ContextLike(ctx).Set(id, c, liked == "true"); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if liked == "true" {
+		if err := api.setStar(ctx, true, id); err != nil {
+			return nil, err
+		}
+	}
+	return api.contextNow(r, id)
+}
+
+func (api *Router) contextNow(r *http.Request, id string) (*responses.Subsonic, error) {
+	ctx := r.Context()
+	active, err := api.ds.ContextEvent(ctx).ActiveAt(time.Now())
+	if err != nil {
+		return nil, err
+	}
+	liked := []string{}
+	if id != "" {
+		if liked, err = api.ds.ContextLike(ctx).For(id); err != nil {
+			return nil, err
+		}
+	}
+	response := newResponse()
+	response.ContextNow = &responses.ContextNow{Active: active, Liked: liked}
+	return response, nil
+}

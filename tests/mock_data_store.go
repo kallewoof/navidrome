@@ -29,6 +29,7 @@ type MockDataStore struct {
 	MockedListen         model.ListenRepository
 	MockedAPIKey         model.APIKeyRepository
 	MockedContextEvent   model.ContextEventRepository
+	MockedContextLike    model.ContextLikeRepository
 	MockedRadio          model.RadioRepository
 	MockedPlugin         model.PluginRepository
 	MockedArtwork        model.ArtworkRepository
@@ -274,6 +275,19 @@ func (db *MockDataStore) APIKey(ctx context.Context) model.APIKeyRepository {
 	}
 	db.MockedAPIKey = &MockAPIKeyRepo{Keys: map[string]model.APIKey{}}
 	return db.MockedAPIKey
+}
+
+func (db *MockDataStore) ContextLike(ctx context.Context) model.ContextLikeRepository {
+	db.repoMu.Lock()
+	defer db.repoMu.Unlock()
+	if db.MockedContextLike != nil {
+		return db.MockedContextLike
+	}
+	if db.RealDS != nil {
+		return db.RealDS.ContextLike(ctx)
+	}
+	db.MockedContextLike = &MockContextLikeRepo{Likes: map[string]map[string]bool{}}
+	return db.MockedContextLike
 }
 
 func (db *MockDataStore) ContextEvent(ctx context.Context) model.ContextEventRepository {

@@ -42,6 +42,7 @@ type DataStore interface {
 	Listen(ctx context.Context) ListenRepository
 	APIKey(ctx context.Context) APIKeyRepository
 	ContextEvent(ctx context.Context) ContextEventRepository
+	ContextLike(ctx context.Context) ContextLikeRepository
 	Plugin(ctx context.Context) PluginRepository
 	Artwork(ctx context.Context) ArtworkRepository
 	ArtworkQueue(ctx context.Context) ArtworkQueueRepository
