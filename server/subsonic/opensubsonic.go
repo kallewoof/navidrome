@@ -21,6 +21,7 @@ func (api *Router) GetOpenSubsonicExtensions(_ *http.Request) (*responses.Subson
 		{Name: "unimouseRecentlyHeard", Versions: []int32{1}},
 		{Name: "unimouseContext", Versions: []int32{1}},
 		{Name: "unimouseContextLikes", Versions: []int32{1}},
+		{Name: "unimouseSongScores", Versions: []int32{1}},
 		{Name: "apiKeyAuthentication", Versions: []int32{1}},
 		{Name: "topSongsByArtistId", Versions: []int32{1}},
 	}

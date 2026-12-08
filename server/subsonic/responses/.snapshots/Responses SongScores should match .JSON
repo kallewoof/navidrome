@@ -1,0 +1,18 @@
+{
+  "status": "ok",
+  "version": "1.16.1",
+  "type": "navidrome",
+  "serverVersion": "v0.55.0",
+  "openSubsonic": true,
+  "songScores": {
+    "score": [
+      {
+        "id": "1",
+        "extremeMetal": 0.35,
+        "burst": 15.2,
+        "happy": 0.08,
+        "valence": 5.4
+      }
+    ]
+  }
+}

@@ -30,6 +30,7 @@ type MockDataStore struct {
 	MockedAPIKey         model.APIKeyRepository
 	MockedContextEvent   model.ContextEventRepository
 	MockedContextLike    model.ContextLikeRepository
+	MockedSongScore      model.SongScoreRepository
 	MockedRadio          model.RadioRepository
 	MockedPlugin         model.PluginRepository
 	MockedArtwork        model.ArtworkRepository
@@ -288,6 +289,19 @@ func (db *MockDataStore) ContextLike(ctx context.Context) model.ContextLikeRepos
 	}
 	db.MockedContextLike = &MockContextLikeRepo{Likes: map[string]map[string]bool{}}
 	return db.MockedContextLike
+}
+
+func (db *MockDataStore) SongScore(ctx context.Context) model.SongScoreRepository {
+	db.repoMu.Lock()
+	defer db.repoMu.Unlock()
+	if db.MockedSongScore != nil {
+		return db.MockedSongScore
+	}
+	if db.RealDS != nil {
+		return db.RealDS.SongScore(ctx)
+	}
+	db.MockedSongScore = &MockSongScoreRepo{Scores: map[string]model.SongScore{}}
+	return db.MockedSongScore
 }
 
 func (db *MockDataStore) ContextEvent(ctx context.Context) model.ContextEventRepository {

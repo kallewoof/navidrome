@@ -98,6 +98,10 @@ func (s *SQLStore) ContextLike(ctx context.Context) model.ContextLikeRepository 
 	return NewContextLikeRepository(ctx, s.getDBXBuilder())
 }
 
+func (s *SQLStore) SongScore(ctx context.Context) model.SongScoreRepository {
+	return NewSongScoreRepository(ctx, s.getDBXBuilder())
+}
+
 func (s *SQLStore) ContextEvent(ctx context.Context) model.ContextEventRepository {
 	return NewContextEventRepository(ctx, s.getDBXBuilder())
 }

@@ -872,6 +872,22 @@ var _ = Describe("Responses", func() {
 		})
 	})
 
+	// Read by Musly's Smart Shuffle to keep songs out of a context (the car) or a mix (the kids'): the field names
+	// and attributes are the wire format it parses.
+	Describe("SongScores", func() {
+		BeforeEach(func() {
+			response.SongScores = &SongScores{Score: []SongScore{
+				{ID: "1", ExtremeMetal: 0.35, Burst: 15.2, Happy: 0.08, Valence: 5.4},
+			}}
+		})
+		It("should match .XML", func() {
+			Expect(xml.MarshalIndent(response, "", "  ")).To(MatchSnapshot())
+		})
+		It("should match .JSON", func() {
+			Expect(json.MarshalIndent(response, "", "  ")).To(MatchSnapshot())
+		})
+	})
+
 	// Read by Musly to offer "like here" while a context is on, and show whether the song already is.
 	Describe("ContextNow", func() {
 		BeforeEach(func() {

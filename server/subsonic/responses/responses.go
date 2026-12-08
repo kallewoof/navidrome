@@ -70,6 +70,7 @@ type Subsonic struct {
 
 	RecentlyHeard *RecentlyHeard `xml:"recentlyHeard,omitempty" json:"recentlyHeard,omitempty"`
 	ContextNow    *ContextNow    `xml:"contextNow,omitempty" json:"contextNow,omitempty"`
+	SongScores    *SongScores    `xml:"songScores,omitempty" json:"songScores,omitempty"`
 }
 
 const (
@@ -725,6 +726,19 @@ type TagOverlay struct {
 type ContextNow struct {
 	Active []string `xml:"active" json:"active"`
 	Liked  []string `xml:"liked"  json:"liked"`
+}
+
+// SongScores lists how songs sound, as measured outside navidrome.
+type SongScores struct {
+	Score []SongScore `xml:"score" json:"score"`
+}
+
+type SongScore struct {
+	ID           string  `xml:"id,attr"           json:"id"`
+	ExtremeMetal float64 `xml:"extremeMetal,attr" json:"extremeMetal"`
+	Burst        float64 `xml:"burst,attr"        json:"burst"`
+	Happy        float64 `xml:"happy,attr"        json:"happy"`
+	Valence      float64 `xml:"valence,attr"      json:"valence"`
 }
 
 // RecentlyHeard lists the songs the user heard (played or skipped) since a time, newest first.

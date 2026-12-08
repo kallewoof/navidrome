@@ -55,7 +55,7 @@ var _ = Describe("GetOpenSubsonicExtensions", func() {
 			err := json.Unmarshal(w.Body.Bytes(), &response)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(*response.Subsonic.OpenSubsonicExtensions).To(SatisfyAll(
-				HaveLen(14),
+				HaveLen(15),
 				ContainElement(responses.OpenSubsonicExtension{Name: "transcodeOffset", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "formPost", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "songLyrics", Versions: []int32{1, 2}}),
@@ -68,6 +68,7 @@ var _ = Describe("GetOpenSubsonicExtensions", func() {
 				ContainElement(responses.OpenSubsonicExtension{Name: "unimouseRecentlyHeard", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "unimouseContext", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "unimouseContextLikes", Versions: []int32{1}}),
+				ContainElement(responses.OpenSubsonicExtension{Name: "unimouseSongScores", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "apiKeyAuthentication", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "topSongsByArtistId", Versions: []int32{1}}),
 			))
@@ -93,7 +94,7 @@ var _ = Describe("GetOpenSubsonicExtensions", func() {
 			err := json.Unmarshal(w.Body.Bytes(), &response)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(*response.Subsonic.OpenSubsonicExtensions).To(SatisfyAll(
-				HaveLen(15),
+				HaveLen(16),
 				ContainElement(responses.OpenSubsonicExtension{Name: "transcodeOffset", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "formPost", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "songLyrics", Versions: []int32{1, 2}}),
@@ -106,6 +107,7 @@ var _ = Describe("GetOpenSubsonicExtensions", func() {
 				ContainElement(responses.OpenSubsonicExtension{Name: "unimouseRecentlyHeard", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "unimouseContext", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "unimouseContextLikes", Versions: []int32{1}}),
+				ContainElement(responses.OpenSubsonicExtension{Name: "unimouseSongScores", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "apiKeyAuthentication", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "sonicSimilarity", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "topSongsByArtistId", Versions: []int32{1}}),
