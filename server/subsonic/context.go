@@ -96,7 +96,7 @@ func (api *Router) LikeHere(r *http.Request) (*responses.Subsonic, error) {
 	}
 	err = api.ds.WithTx(func(tx model.DataStore) error {
 		for _, c := range active {
-			if err := tx.ContextLike(ctx).Set(id, c, liked == "true"); err != nil {
+			if err := tx.ContextLike(ctx).Set(id, c.Context, liked == "true"); err != nil {
 				return err
 			}
 		}
@@ -125,7 +125,11 @@ func (api *Router) contextNow(r *http.Request, id string) (*responses.Subsonic, 
 			return nil, err
 		}
 	}
+	names := make([]string, len(active))
+	for i, c := range active {
+		names[i] = c.Context
+	}
 	response := newResponse()
-	response.ContextNow = &responses.ContextNow{Active: active, Liked: liked}
+	response.ContextNow = &responses.ContextNow{Active: names, Liked: liked}
 	return response, nil
 }

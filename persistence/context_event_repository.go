@@ -51,7 +51,7 @@ func (r *contextEventRepository) Since(t time.Time) (model.ContextEvents, error)
 	return res, err
 }
 
-func (r *contextEventRepository) ActiveAt(t time.Time) ([]string, error) {
+func (r *contextEventRepository) ActiveAt(t time.Time) ([]model.ActiveContext, error) {
 	var events model.ContextEvents
 	err := r.queryAll(Select("*").From(r.tableName).
 		Where(And{Eq{"user_id": loggedUser(r.ctx).ID}, LtOrEq{"at": t}}).
@@ -59,16 +59,16 @@ func (r *contextEventRepository) ActiveAt(t time.Time) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	latest := map[string]bool{}
+	latest := map[string]model.ContextEvent{}
 	for _, e := range events {
-		latest[e.Context] = e.Active
+		latest[e.Context] = e
 	}
-	active := []string{}
-	for c, on := range latest {
-		if on {
-			active = append(active, c)
+	active := []model.ActiveContext{}
+	for c, e := range latest {
+		if e.Active {
+			active = append(active, model.ActiveContext{Context: c, Since: e.At})
 		}
 	}
-	sort.Strings(active)
+	sort.Slice(active, func(i, j int) bool { return active[i].Context < active[j].Context })
 	return active, nil
 }

@@ -17,14 +17,20 @@ type ContextEvent struct {
 
 type ContextEvents []ContextEvent
 
+// ActiveContext is a context that is on, and since when.
+type ActiveContext struct {
+	Context string
+	Since   time.Time
+}
+
 type ContextEventRepository interface {
 	// Add records an event of the logged user; the same context, state and time again is kept once.
 	Add(e *ContextEvent) error
 	// Since lists the logged user's events at or after t, in time order.
 	Since(t time.Time) (ContextEvents, error)
-	// ActiveAt lists the logged user's contexts that were on at t: those whose latest event at or before t
-	// turned them on.
-	ActiveAt(t time.Time) ([]string, error)
+	// ActiveAt lists the logged user's contexts that were on at t, by name: those whose latest event at or before t
+	// turned them on, each since that event.
+	ActiveAt(t time.Time) ([]ActiveContext, error)
 }
 
 // ContextLikeRepository keeps the songs the logged user liked in a context.

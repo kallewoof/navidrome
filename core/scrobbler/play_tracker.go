@@ -472,8 +472,45 @@ func (p *playTracker) judgeStop(ctx context.Context, mf *model.MediaFile, player
 		if err := countOutcome(ctx, tx, mf, positionMs, now); err != nil {
 			return err
 		}
-		return recordListen(ctx, tx, mf, player, positionMs, now)
+		if err := recordListen(ctx, tx, mf, player, positionMs, now); err != nil {
+			return err
+		}
+		return likeLoopedHere(ctx, tx, mf, now)
 	})
+}
+
+// loopsToLikeHere is how many times in a row a song finished in a context likes it there: a song put on repeat
+// during a workout is one the user likes there. Exactly this many, so a like the user takes back is not added
+// again by the next loop.
+const loopsToLikeHere = 3
+
+// likeLoopedHere likes mf in each of the logged user's contexts on now in which its last loopsToLikeHere
+// listens, since the context came on, were all finished listens of mf.
+func likeLoopedHere(ctx context.Context, ds model.DataStore, mf *model.MediaFile, now time.Time) error {
+	active, err := ds.ContextEvent(ctx).ActiveAt(now)
+	if err != nil {
+		return err
+	}
+	for _, c := range active {
+		listens, err := ds.Listen(ctx).Since(c.Since)
+		if err != nil {
+			return err
+		}
+		inARow := 0
+		for i := len(listens) - 1; i >= 0; i-- {
+			l := listens[i]
+			if l.MediaFileID != mf.ID || l.Outcome == nil || *l.Outcome != model.ListenCompleted {
+				break
+			}
+			inARow++
+		}
+		if inARow == loopsToLikeHere {
+			if err := ds.ContextLike(ctx).Set(mf.ID, c.Context, true); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // recordListen keeps the logged user's listen to mf in the listen log, judged like the outcome counts.

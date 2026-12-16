@@ -27,7 +27,7 @@ func (m *MockContextEventRepo) Since(t time.Time) (model.ContextEvents, error) {
 	return res, nil
 }
 
-func (m *MockContextEventRepo) ActiveAt(t time.Time) ([]string, error) {
+func (m *MockContextEventRepo) ActiveAt(t time.Time) ([]model.ActiveContext, error) {
 	latest := map[string]model.ContextEvent{}
 	for _, e := range m.Added {
 		if e.At.After(t) {
@@ -37,12 +37,12 @@ func (m *MockContextEventRepo) ActiveAt(t time.Time) ([]string, error) {
 			latest[e.Context] = e
 		}
 	}
-	out := []string{}
+	out := []model.ActiveContext{}
 	for c, e := range latest {
 		if e.Active {
-			out = append(out, c)
+			out = append(out, model.ActiveContext{Context: c, Since: e.At})
 		}
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool { return out[i].Context < out[j].Context })
 	return out, nil
 }

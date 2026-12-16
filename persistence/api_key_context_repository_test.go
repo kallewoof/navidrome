@@ -124,7 +124,9 @@ var _ = Describe("ContextEventRepository.ActiveAt", func() {
 	}
 
 	// RD: a context counts as on from any event that ever turned it on, or by the order reports arrived, so a
-	// workout closed by a backdated end, another user's workout, or one reported for later reads as on now.
+	// workout closed by a backdated end, another user's workout, or one reported for later reads as on now; or it
+	// is on since its first event, so a session's listens include an earlier session's (a gym app that starts a
+	// new session without ending the last one).
 	It("goes by each context's latest event at or before the time, for this user only", func() {
 		add(adminCtx, "workout", true, at.Add(-time.Hour))
 		add(adminCtx, "home", true, at.Add(-3*time.Hour))
@@ -135,11 +137,17 @@ var _ = Describe("ContextEventRepository.ActiveAt", func() {
 		// A backdated end, reported after the start it closes.
 		add(adminCtx, "gym", false, at.Add(-10*time.Minute))
 		add(adminCtx, "gym", true, at.Add(-40*time.Minute))
+		// Turned on twice without an end between: on since the later.
+		add(adminCtx, "workout", true, at.Add(-20*time.Minute))
 
 		active, err := NewContextEventRepository(adminCtx, GetDBXBuilder()).ActiveAt(at)
 
 		Expect(err).ToNot(HaveOccurred())
-		Expect(active).To(Equal([]string{"home", "workout"}))
+		Expect(active).To(HaveLen(2))
+		Expect(active[0].Context).To(Equal("home"))
+		Expect(active[0].Since).To(BeTemporally("==", at.Add(-90*time.Minute)))
+		Expect(active[1].Context).To(Equal("workout"))
+		Expect(active[1].Since).To(BeTemporally("==", at.Add(-20*time.Minute)))
 	})
 })
 

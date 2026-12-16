@@ -859,6 +859,69 @@ var _ = Describe("PlayTracker", func() {
 					Expect(l.EndedAt).To(BeTemporally(">=", before))
 				})
 
+				Describe("a song looped during a context", func() {
+					likedHere := func() []string {
+						liked, _ := ds.ContextLike(ctx).For("123")
+						return liked
+					}
+					BeforeEach(func() {
+						Expect(ds.ContextEvent(ctx).Add(&model.ContextEvent{
+							Context: "workout", Active: true, At: time.Now().Add(-time.Hour)})).To(Succeed())
+					})
+
+					// RD: a song put on repeat through a workout is not liked there, so the user has to remember to
+					// like it before the session ends, and usually does not.
+					It("is liked there once finished three times in a row", func() {
+						stopWith(170_000)
+						stopWith(170_000)
+						Expect(likedHere()).To(BeEmpty())
+
+						stopWith(170_000)
+
+						Expect(likedHere()).To(Equal([]string{"workout"}))
+					})
+
+					// RD: any three finishes in the session like it, or skips count, so a song that merely came up
+					// again in a shuffle is liked as if it had been put on repeat.
+					It("counts only finished listens with nothing in between", func() {
+						stopWith(170_000)
+						stopWith(30_000)
+						stopWith(170_000)
+						stopWith(170_000)
+						Expect(likedHere()).To(BeEmpty())
+
+						Expect(ds.Listen(ctx).Add(&model.Listen{MediaFileID: "other", EndedAt: time.Now(),
+							Outcome: new(model.ListenCompleted)})).To(Succeed())
+						stopWith(170_000)
+						stopWith(170_000)
+						Expect(likedHere()).To(BeEmpty())
+					})
+
+					// RD: listens from before the context came on count, so a song looped at home last night is liked
+					// for the workout it was played once in.
+					It("counts only listens since the context came on", func() {
+						Expect(ds.Listen(ctx).Add(&model.Listen{MediaFileID: "123",
+							EndedAt: time.Now().Add(-2 * time.Hour), Outcome: new(model.ListenCompleted)})).To(Succeed())
+						stopWith(170_000)
+						stopWith(170_000)
+
+						Expect(likedHere()).To(BeEmpty())
+					})
+
+					// RD: every loop past the third likes it again, so a like the user took back returns at the next
+					// loop.
+					It("leaves a like taken back during the loop alone", func() {
+						stopWith(170_000)
+						stopWith(170_000)
+						stopWith(170_000)
+						Expect(ds.ContextLike(ctx).Set("123", "workout", false)).To(Succeed())
+
+						stopWith(170_000)
+
+						Expect(likedHere()).To(BeEmpty())
+					})
+				})
+
 				// RD: a song of unknown length is logged as skipped or completed (from a zero threshold), so its
 				// listens are misjudged instead of marked unknown.
 				It("logs a listen to a song without a duration with no outcome", func() {
