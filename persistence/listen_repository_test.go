@@ -79,4 +79,19 @@ var _ = Describe("ListenRepository", func() {
 		}
 		Expect(ids).To(Equal([]string{"1002", "1003"}))
 	})
+
+	// RD: a listen played from an isolated playlist is read as an ordinary one, so a season's music played on
+	// repeat at the gym is liked there, as if heard outside the playlist.
+	It("leaves out listens played from an isolated playlist", func() {
+		Expect(NewListenRepository(adminCtx, GetDBXBuilder()).Add(&model.Listen{
+			MediaFileID: "1001", EndedAt: start, HeardMs: 61_000, PlaylistID: plsBest.ID,
+		})).To(Succeed())
+		add(adminCtx, "1002", start, nil)
+
+		listens, err := NewListenRepository(adminCtx, GetDBXBuilder()).Since(start)
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(listens).To(HaveLen(1))
+		Expect(listens[0].MediaFileID).To(Equal("1002"))
+	})
 })

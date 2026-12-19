@@ -33,6 +33,7 @@ func (r *listenRepository) Add(l *model.Listen) error {
 		"ended_at":      l.EndedAt,
 		"heard_ms":      l.HeardMs,
 		"outcome":       l.Outcome,
+		"playlist_id":   l.PlaylistID,
 	})
 	_, err := r.executeSQL(ins)
 	return err
@@ -40,7 +41,7 @@ func (r *listenRepository) Add(l *model.Listen) error {
 
 func (r *listenRepository) Since(t time.Time) (model.Listens, error) {
 	sel := Select("*").From(r.tableName).
-		Where(And{Eq{"user_id": loggedUser(r.ctx).ID}, GtOrEq{"ended_at": t}}).
+		Where(And{Eq{"user_id": loggedUser(r.ctx).ID, "playlist_id": ""}, GtOrEq{"ended_at": t}}).
 		OrderBy("ended_at", "rowid")
 	var res model.Listens
 	err := r.queryAll(sel, &res)

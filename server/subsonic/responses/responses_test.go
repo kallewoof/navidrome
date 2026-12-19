@@ -872,6 +872,47 @@ var _ = Describe("Responses", func() {
 		})
 	})
 
+	// Read by Musly: which playlists to play in isolation (unimouseIsolatedPlaylists), and the record within one,
+	// which its Smart Shuffle ranks by. The field names and attributes are the wire format it parses.
+	Describe("Isolated playlists", func() {
+		Context("a playlist list", func() {
+			BeforeEach(func() {
+				response.Playlists = &Playlists{Playlist: []Playlist{
+					{Id: "111", Name: "aaa", UnimouseIsolated: true}, {Id: "222", Name: "bbb"},
+				}}
+			})
+			// RD: the flag is renamed or left out of the XML, so Musly plays an isolated playlist as an ordinary
+			// one and its plays count everywhere.
+			It("should match .XML", func() {
+				Expect(xml.MarshalIndent(response, "", "  ")).To(MatchSnapshot())
+			})
+			// RD: the flag is renamed or left out of the JSON, so Musly plays an isolated playlist as an ordinary
+			// one and its plays count everywhere.
+			It("should match .JSON", func() {
+				Expect(json.MarshalIndent(response, "", "  ")).To(MatchSnapshot())
+			})
+		})
+
+		Context("the record within one", func() {
+			BeforeEach(func() {
+				heard := time.Date(2026, 12, 18, 20, 0, 0, 0, time.UTC)
+				response.PlaylistListening = &PlaylistListening{Song: []PlaylistSongListening{
+					{ID: "1", Plays: 3, Completes: 2, Skips: 1, LastHeard: &heard, Liked: true},
+					{ID: "2", Liked: true},
+				}}
+			})
+			// RD: a field of the XML record is renamed, so Musly reads the playlist's counts or likes as absent.
+			It("should match .XML", func() {
+				Expect(xml.MarshalIndent(response, "", "  ")).To(MatchSnapshot())
+			})
+			// RD: a field of the JSON record is renamed, or a never-heard song's zero counts are left out, so Musly
+			// reads the playlist's counts or likes as absent.
+			It("should match .JSON", func() {
+				Expect(json.MarshalIndent(response, "", "  ")).To(MatchSnapshot())
+			})
+		})
+	})
+
 	// Read by Musly's Smart Shuffle to keep songs out of a context (the car) or a mix (the kids'): the field names
 	// and attributes are the wire format it parses.
 	Describe("SongScores", func() {

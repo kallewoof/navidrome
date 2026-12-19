@@ -922,6 +922,49 @@ var _ = Describe("PlayTracker", func() {
 					})
 				})
 
+				Describe("a song played from an isolated playlist", func() {
+					stopFrom := func(positionMs int64) {
+						Expect(tracker.ReportPlayback(ctx, ReportPlaybackParams{
+							MediaId: "123", PositionMs: positionMs, State: "stopped", PlaybackRate: 1.0,
+							ClientId: defaultClientId, ClientName: "Client A", PlaylistID: "pls-1",
+						})).To(Succeed())
+					}
+
+					// RD: the stop is logged without its playlist, so the playlist's own record never sees it and
+					// the user's overall history counts it.
+					It("is logged with the playlist", func() {
+						stopFrom(170_000)
+
+						Expect(listens()).To(HaveLen(1))
+						Expect(listens()[0].PlaylistID).To(Equal("pls-1"))
+						Expect(*listens()[0].Outcome).To(Equal(model.ListenCompleted))
+					})
+
+					// RD: only the outcome is kept out, and the play still counts (the report does not ignore
+					// scrobbles), so a season's music climbs the user's most played for the rest of the year.
+					It("counts no play, skip or completion outside the playlist", func() {
+						stopFrom(170_000)
+						stopFrom(10_000)
+
+						Expect(track.PlayCount).To(BeZero())
+						Expect(track.CompleteCount).To(BeZero())
+						Expect(track.SkipCount).To(BeZero())
+					})
+
+					// RD: the loop rule reads the playlist's listens, so a Christmas song on repeat during a workout
+					// is liked for the gym.
+					It("is not liked in a context it loops in", func() {
+						Expect(ds.ContextEvent(ctx).Add(&model.ContextEvent{
+							Context: "workout", Active: true, At: time.Now().Add(-time.Hour)})).To(Succeed())
+						stopFrom(170_000)
+						stopFrom(170_000)
+						stopFrom(170_000)
+
+						liked, _ := ds.ContextLike(ctx).For("123")
+						Expect(liked).To(BeEmpty())
+					})
+				})
+
 				// RD: a song of unknown length is logged as skipped or completed (from a zero threshold), so its
 				// listens are misjudged instead of marked unknown.
 				It("logs a listen to a song without a duration with no outcome", func() {

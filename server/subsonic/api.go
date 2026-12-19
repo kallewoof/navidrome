@@ -153,6 +153,9 @@ func (api *Router) routes() http.Handler {
 			h(r, "unimouseGetContext", api.GetContextNow)
 			h(r, "unimouseLikeHere", api.LikeHere)
 			h(r, "unimouseGetSongScores", api.GetSongScores)
+			h(r, "unimouseSetPlaylistIsolated", api.SetPlaylistIsolated)
+			h(r, "unimouseGetPlaylistListening", api.GetPlaylistListening)
+			h(r, "unimouseLikeInPlaylist", api.LikeInPlaylist)
 		})
 		// Without getPlayer: another app reporting what the user is doing is not a player.
 		h(r, "unimouseReportContext", api.ReportContext)

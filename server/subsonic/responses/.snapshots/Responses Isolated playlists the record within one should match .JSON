@@ -1,0 +1,26 @@
+{
+  "status": "ok",
+  "version": "1.16.1",
+  "type": "navidrome",
+  "serverVersion": "v0.55.0",
+  "openSubsonic": true,
+  "playlistListening": {
+    "song": [
+      {
+        "id": "1",
+        "plays": 3,
+        "completes": 2,
+        "skips": 1,
+        "lastHeard": "2026-12-18T20:00:00Z",
+        "liked": true
+      },
+      {
+        "id": "2",
+        "plays": 0,
+        "completes": 0,
+        "skips": 0,
+        "liked": true
+      }
+    ]
+  }
+}

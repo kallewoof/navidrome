@@ -65,6 +65,9 @@ type ReportPlaybackParams struct {
 	IgnoreScrobble bool
 	ClientId       string
 	ClientName     string
+	// PlaylistID is the isolated playlist the song is played from, checked by the caller: its stop is logged
+	// there and counts nowhere else (no play, outcome or context like).
+	PlaylistID string
 }
 
 type nowPlayingEntry struct {
@@ -363,7 +366,7 @@ func (p *playTracker) ReportPlayback(ctx context.Context, params ReportPlaybackP
 	case StateStopped:
 		var loadedMF *model.MediaFile
 		haveVerdict := false
-		if !params.IgnoreScrobble && player.ScrobbleEnabled {
+		if countsPlay(params, player) {
 			mf, err := p.ds.MediaFile(ctx).GetWithParticipants(params.MediaId)
 			if err != nil {
 				return err
@@ -415,7 +418,7 @@ func (p *playTracker) ReportPlayback(ctx context.Context, params ReportPlaybackP
 		}
 		p.enqueuePlaybackReport(ctx, stoppedInfo, filtered)
 		// Judged even with ignoreScrobble: a client that submits plays itself still reports how the listen ended.
-		if err := p.judgeStop(ctx, &stoppedInfo.MediaFile, client, params.PositionMs, now); err != nil {
+		if err := p.judgeStop(ctx, &stoppedInfo.MediaFile, client, params.PlaylistID, params.PositionMs, now); err != nil {
 			return err
 		}
 	}
@@ -443,6 +446,12 @@ func (p *playTracker) ReportPlayback(ctx context.Context, params ReportPlaybackP
 	return nil
 }
 
+// countsPlay says whether a stop counts as a play: not when the client submits plays itself, its player does not
+// scrobble, or the song was played from an isolated playlist.
+func countsPlay(params ReportPlaybackParams, player model.Player) bool {
+	return !params.IgnoreScrobble && player.ScrobbleEnabled && params.PlaylistID == ""
+}
+
 // mediaFileOr returns mf, or loads the media file id when mf is nil.
 func (p *playTracker) mediaFileOr(ctx context.Context, mf *model.MediaFile, id string) (*model.MediaFile, error) {
 	if mf != nil {
@@ -466,13 +475,17 @@ func countOutcome(ctx context.Context, ds model.DataStore, mf *model.MediaFile, 
 }
 
 // judgeStop counts how the logged user's listen to mf ended and keeps it in the listen log, both or neither:
-// a client retries a failed stop, and a count kept from the failed attempt would be counted twice.
-func (p *playTracker) judgeStop(ctx context.Context, mf *model.MediaFile, player string, positionMs int64, now time.Time) error {
+// a client retries a failed stop, and a count kept from the failed attempt would be counted twice. A listen
+// played from the isolated playlist playlistID is only logged, with it.
+func (p *playTracker) judgeStop(ctx context.Context, mf *model.MediaFile, player, playlistID string, positionMs int64, now time.Time) error {
 	return p.ds.WithTx(func(tx model.DataStore) error {
+		if playlistID != "" {
+			return recordListen(ctx, tx, mf, player, playlistID, positionMs, now)
+		}
 		if err := countOutcome(ctx, tx, mf, positionMs, now); err != nil {
 			return err
 		}
-		if err := recordListen(ctx, tx, mf, player, positionMs, now); err != nil {
+		if err := recordListen(ctx, tx, mf, player, "", positionMs, now); err != nil {
 			return err
 		}
 		return likeLoopedHere(ctx, tx, mf, now)
@@ -514,8 +527,8 @@ func likeLoopedHere(ctx context.Context, ds model.DataStore, mf *model.MediaFile
 }
 
 // recordListen keeps the logged user's listen to mf in the listen log, judged like the outcome counts.
-func recordListen(ctx context.Context, ds model.DataStore, mf *model.MediaFile, player string, positionMs int64, now time.Time) error {
-	l := &model.Listen{MediaFileID: mf.ID, Player: player, EndedAt: now, HeardMs: positionMs}
+func recordListen(ctx context.Context, ds model.DataStore, mf *model.MediaFile, player, playlistID string, positionMs int64, now time.Time) error {
+	l := &model.Listen{MediaFileID: mf.ID, Player: player, EndedAt: now, HeardMs: positionMs, PlaylistID: playlistID}
 	if mf.Duration > 0 {
 		o := model.ListenPartial
 		switch outcome, _ := playbackOutcome(mf.Duration, positionMs); outcome {

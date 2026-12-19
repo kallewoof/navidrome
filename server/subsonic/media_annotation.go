@@ -270,6 +270,12 @@ func (api *Router) ReportPlayback(r *http.Request) (*responses.Subsonic, error) 
 	ignoreScrobble := p.BoolOr("ignoreScrobble", false)
 
 	ctx := r.Context()
+	playlistID := p.StringOr("unimousePlaylistId", "")
+	if playlistID != "" {
+		if _, err := api.isolatedPlaylist(ctx, playlistID); err != nil {
+			return nil, err
+		}
+	}
 	if mediaType != "song" {
 		log.Warn(ctx, "reportPlayback received unsupported mediaType", "mediaType", mediaType, "mediaId", mediaId)
 	}
@@ -289,6 +295,7 @@ func (api *Router) ReportPlayback(r *http.Request) (*responses.Subsonic, error) 
 		IgnoreScrobble: ignoreScrobble,
 		ClientId:       clientId,
 		ClientName:     client,
+		PlaylistID:     playlistID,
 	})
 	if err != nil {
 		log.Error(ctx, "Error in ReportPlayback", "mediaId", mediaId, "state", state, err)

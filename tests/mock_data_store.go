@@ -31,6 +31,7 @@ type MockDataStore struct {
 	MockedContextEvent   model.ContextEventRepository
 	MockedContextLike    model.ContextLikeRepository
 	MockedSongScore      model.SongScoreRepository
+	MockedIsolated       model.IsolatedPlaylistRepository
 	MockedRadio          model.RadioRepository
 	MockedPlugin         model.PluginRepository
 	MockedArtwork        model.ArtworkRepository
@@ -289,6 +290,20 @@ func (db *MockDataStore) ContextLike(ctx context.Context) model.ContextLikeRepos
 	}
 	db.MockedContextLike = &MockContextLikeRepo{Likes: map[string]map[string]bool{}}
 	return db.MockedContextLike
+}
+
+func (db *MockDataStore) IsolatedPlaylist(ctx context.Context) model.IsolatedPlaylistRepository {
+	db.repoMu.Lock()
+	defer db.repoMu.Unlock()
+	if db.MockedIsolated != nil {
+		return db.MockedIsolated
+	}
+	if db.RealDS != nil {
+		return db.RealDS.IsolatedPlaylist(ctx)
+	}
+	db.MockedIsolated = &MockIsolatedPlaylistRepo{Isolated: map[string]bool{},
+		Likes: map[string]map[string]bool{}, Listens: map[string][]model.PlaylistSongListening{}}
+	return db.MockedIsolated
 }
 
 func (db *MockDataStore) SongScore(ctx context.Context) model.SongScoreRepository {

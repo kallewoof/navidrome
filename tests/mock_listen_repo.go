@@ -24,7 +24,7 @@ func (m *MockListenRepo) Add(l *model.Listen) error {
 func (m *MockListenRepo) Since(t time.Time) (model.Listens, error) {
 	var res model.Listens
 	for _, l := range m.Added {
-		if !l.EndedAt.Before(t) {
+		if !l.EndedAt.Before(t) && l.PlaylistID == "" {
 			res = append(res, l)
 		}
 	}

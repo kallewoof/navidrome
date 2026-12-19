@@ -1,0 +1,28 @@
+{
+  "status": "ok",
+  "version": "1.16.1",
+  "type": "navidrome",
+  "serverVersion": "v0.55.0",
+  "openSubsonic": true,
+  "playlists": {
+    "playlist": [
+      {
+        "id": "111",
+        "name": "aaa",
+        "songCount": 0,
+        "duration": 0,
+        "created": "0001-01-01T00:00:00Z",
+        "changed": "0001-01-01T00:00:00Z",
+        "unimouseIsolated": true
+      },
+      {
+        "id": "222",
+        "name": "bbb",
+        "songCount": 0,
+        "duration": 0,
+        "created": "0001-01-01T00:00:00Z",
+        "changed": "0001-01-01T00:00:00Z"
+      }
+    ]
+  }
+}

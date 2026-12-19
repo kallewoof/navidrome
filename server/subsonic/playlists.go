@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/log"
@@ -22,10 +23,16 @@ func (api *Router) GetPlaylists(r *http.Request) (*responses.Subsonic, error) {
 		log.Error(r, err)
 		return nil, err
 	}
-	response := newResponse()
-	response.Playlists = &responses.Playlists{
-		Playlist: slice.MapWithArg(allPls, ctx, api.buildPlaylist),
+	isolated, err := api.ds.IsolatedPlaylist(ctx).IDs()
+	if err != nil {
+		return nil, err
 	}
+	pls := slice.MapWithArg(allPls, ctx, api.buildPlaylist)
+	for i := range pls {
+		pls[i].UnimouseIsolated = slices.Contains(isolated, pls[i].Id)
+	}
+	response := newResponse()
+	response.Playlists = &responses.Playlists{Playlist: pls}
 	return response, nil
 }
 
@@ -50,10 +57,15 @@ func (api *Router) getPlaylist(ctx context.Context, id string) (*responses.Subso
 		return nil, err
 	}
 
+	isolated, err := api.ds.IsolatedPlaylist(ctx).IsIsolated(id)
+	if err != nil {
+		return nil, err
+	}
 	response := newResponse()
 	response.Playlist = &responses.PlaylistWithSongs{
 		Playlist: api.buildPlaylist(ctx, *pls),
 	}
+	response.Playlist.UnimouseIsolated = isolated
 	response.Playlist.Entry = slice.MapWithArg(pls.MediaFiles(), ctx, childFromMediaFile)
 	return response, nil
 }

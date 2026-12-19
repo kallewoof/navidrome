@@ -71,6 +71,8 @@ type Subsonic struct {
 	RecentlyHeard *RecentlyHeard `xml:"recentlyHeard,omitempty" json:"recentlyHeard,omitempty"`
 	ContextNow    *ContextNow    `xml:"contextNow,omitempty" json:"contextNow,omitempty"`
 	SongScores    *SongScores    `xml:"songScores,omitempty" json:"songScores,omitempty"`
+
+	PlaylistListening *PlaylistListening `xml:"playlistListening,omitempty" json:"playlistListening,omitempty"`
 }
 
 const (
@@ -314,16 +316,19 @@ type AlbumList2 struct {
 }
 
 type Playlist struct {
-	Id                    string    `xml:"id,attr"                       json:"id"`
-	Name                  string    `xml:"name,attr"                     json:"name"`
-	Comment               string    `xml:"comment,attr,omitempty"        json:"comment,omitempty"`
-	SongCount             int32     `xml:"songCount,attr"                json:"songCount"`
-	Duration              int32     `xml:"duration,attr"                 json:"duration"`
-	Public                bool      `xml:"public,attr"                   json:"public,omitempty"`
-	Owner                 string    `xml:"owner,attr,omitempty"          json:"owner,omitempty"`
-	Created               time.Time `xml:"created,attr"                  json:"created"`
-	Changed               time.Time `xml:"changed,attr"                  json:"changed"`
-	CoverArt              string    `xml:"coverArt,attr,omitempty"       json:"coverArt,omitempty"`
+	Id        string    `xml:"id,attr"                       json:"id"`
+	Name      string    `xml:"name,attr"                     json:"name"`
+	Comment   string    `xml:"comment,attr,omitempty"        json:"comment,omitempty"`
+	SongCount int32     `xml:"songCount,attr"                json:"songCount"`
+	Duration  int32     `xml:"duration,attr"                 json:"duration"`
+	Public    bool      `xml:"public,attr"                   json:"public,omitempty"`
+	Owner     string    `xml:"owner,attr,omitempty"          json:"owner,omitempty"`
+	Created   time.Time `xml:"created,attr"                  json:"created"`
+	Changed   time.Time `xml:"changed,attr"                  json:"changed"`
+	CoverArt  string    `xml:"coverArt,attr,omitempty"       json:"coverArt,omitempty"`
+	// UnimouseIsolated marks a playlist whose listens and likes count only within it (extension
+	// unimouseIsolatedPlaylists).
+	UnimouseIsolated      bool `xml:"unimouseIsolated,attr,omitempty" json:"unimouseIsolated,omitempty"`
 	*OpenSubsonicPlaylist `xml:",omitempty" json:",omitempty"`
 	/*
 		<xs:sequence>
@@ -739,6 +744,20 @@ type SongScore struct {
 	Burst        float64 `xml:"burst,attr"        json:"burst"`
 	Happy        float64 `xml:"happy,attr"        json:"happy"`
 	Valence      float64 `xml:"valence,attr"      json:"valence"`
+}
+
+// PlaylistListening is the user's record within an isolated playlist: each song heard from it or liked in it.
+type PlaylistListening struct {
+	Song []PlaylistSongListening `xml:"song" json:"song"`
+}
+
+type PlaylistSongListening struct {
+	ID        string     `xml:"id,attr"                  json:"id"`
+	Plays     int32      `xml:"plays,attr"               json:"plays"`
+	Completes int32      `xml:"completes,attr"           json:"completes"`
+	Skips     int32      `xml:"skips,attr"               json:"skips"`
+	LastHeard *time.Time `xml:"lastHeard,attr,omitempty" json:"lastHeard,omitempty"`
+	Liked     bool       `xml:"liked,attr"               json:"liked"`
 }
 
 // RecentlyHeard lists the songs the user heard (played or skipped) since a time, newest first.

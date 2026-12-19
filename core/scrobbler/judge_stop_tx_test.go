@@ -71,11 +71,11 @@ var _ = Describe("judgeStop on a real database", func() {
 	It("counts a stop once, logged or not at all, when the log write fails and the stop is retried", func() {
 		tracker := newPlayTracker(ds, &fakeEventBroker{}, nil)
 		fail = true
-		Expect(tracker.judgeStop(ctx, track, "Client A", 10_000, time.Now())).ToNot(Succeed())
+		Expect(tracker.judgeStop(ctx, track, "Client A", "", 10_000, time.Now())).ToNot(Succeed())
 		Expect(skips()).To(BeZero())
 
 		fail = false
-		Expect(tracker.judgeStop(ctx, track, "Client A", 10_000, time.Now())).To(Succeed())
+		Expect(tracker.judgeStop(ctx, track, "Client A", "", 10_000, time.Now())).To(Succeed())
 
 		Expect(skips()).To(Equal(int64(1)))
 		listens, err := ds.Listen(ctx).Since(time.Time{})
