@@ -40,7 +40,7 @@ github.com/navidrome/navidrome/model/criteria 87.0
 github.com/navidrome/navidrome/model/id 100.0
 github.com/navidrome/navidrome/model/metadata 94.1
 github.com/navidrome/navidrome/model/request 40.8
-github.com/navidrome/navidrome/persistence 78.3
+github.com/navidrome/navidrome/persistence 78.9
 github.com/navidrome/navidrome/plugins 82.0
 github.com/navidrome/navidrome/plugins/capabilities 0.0
 github.com/navidrome/navidrome/plugins/host 0.0
@@ -59,7 +59,7 @@ github.com/navidrome/navidrome/server/jellyfin 84.5
 github.com/navidrome/navidrome/server/jellyfin/dto 94.9
 github.com/navidrome/navidrome/server/nativeapi 53.3
 github.com/navidrome/navidrome/server/public 58.6
-github.com/navidrome/navidrome/server/subsonic 63.2
+github.com/navidrome/navidrome/server/subsonic 66.9
 github.com/navidrome/navidrome/server/subsonic/responses 80.0
 github.com/navidrome/navidrome/tests 0.0
 github.com/navidrome/navidrome/tests/harness 0.0
